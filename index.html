@@ -57,6 +57,7 @@ h1,h2{margin:0;line-height:1.1;font-weight:800}
     <form class="add" id="addform"><input id="newname" maxlength="16" placeholder="Namn" aria-label="Spelarens namn" autocomplete="off" enterkeyhint="done"><button>Lägg till</button></form>
     <div id="known"></div>
     <ul class="names" id="names"></ul>
+    <button class="link" id="clear" data-a="clear" hidden>Töm listan</button>
     <p class="hint" id="order">Lägg till spelarna i den ordning ni sitter.</p>
   </section>
   <section class="box" style="margin-top:14px"><h2>Spela till</h2><div class="seg" id="targets"></div><h2 style="margin-top:18px">Spelläge</h2><div class="seg" id="modes"></div><p class="hint" id="mhint"></p></section>
@@ -102,7 +103,7 @@ h1,h2{margin:0;line-height:1.1;font-weight:800}
 .link{width:100%;text-decoration:underline;color:var(--soft)}
 .menu button{display:block;width:100%;text-align:left;border-top:1px solid var(--line);min-height:56px;font-weight:600}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:center;padding:2px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}thead th{border:0;max-width:90px;overflow:hidden;text-overflow:ellipsis;padding:6px}td button{width:100%;min-width:52px;border-radius:8px}tfoot td,tfoot th{font-weight:800;padding:12px 4px}
-.win{text-align:center}.win h2{font-size:40px;margin:8px 0;overflow-wrap:anywhere}.win ol{list-style:none;padding:0;margin:14px 0;text-align:left}.win li{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:10px 4px;font-weight:600}
+.win{text-align:center}.alt{width:100%;min-height:56px;border-radius:16px;margin:10px 0 4px;font-size:18px}.win h2{font-size:40px;margin:8px 0;overflow-wrap:anywhere}.win ol{list-style:none;padding:0;margin:14px 0;text-align:left}.win li{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:10px 4px;font-weight:600}
 </style>
 <div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
@@ -159,7 +160,7 @@ function draw(){
   $('setup').hidden=!s;$('play').hidden=s;
   if(s){
     $('known').innerHTML=chips();
-    $('names').innerHTML=names();
+    $('names').innerHTML=names();$('clear').hidden=!S.players.length;
     $('targets').innerHTML=[100,200,300].map(t=>`<button data-a="target" data-t="${t}" aria-pressed="${S.target===t}">${t}</button>`).join('');
     $('modes').innerHTML=[[0,'Vanligt'],[1,'Brutal Mode']].map(([v,t])=>`<button data-a="brutal" data-v="${v}" aria-pressed="${!!v===!!S.brutal}">${t}</button>`).join('');
     $('mhint').textContent=S.brutal?'Rundan kan ge minuspoäng, och Flip 7 kan ge någon annan −15.':'En runda kan aldrig ge mindre än 0 poäng.';
@@ -203,7 +204,7 @@ function sheet(){
     h=`<div class="sh"><h2>Alla rundor</h2>${x}</div><p class="hint" style="margin:0 0 8px">Tryck på en siffra för att rätta den.</p><div class="scroll"><table><thead><tr><th></th>${S.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${S.rounds.map((r,i)=>`<tr><th>${i+1}</th>${S.players.map(p=>`<td><button data-a="score" data-r="${i}" data-id="${p.id}" aria-label="Runda ${i+1}, ${esc(p.name)}">${r[p.id]?fmt(pts(r,p.id)):'–'}</button></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Σ</th>${S.players.map(p=>`<td>${fmt(total(p.id))}</td>`).join('')}</tr></tfoot></table></div>`;
   }else if(ui.k==='win'){
     const w=winner();if(!w||w==='tie'){ui=null;return sheet()}
-    h=`<div class="win"><div class="fan" aria-hidden="true">${fan()}</div><h2>${esc(w.name)} vann!</h2><ol>${S.players.map(p=>({n:p.name,t:total(p.id)})).sort((a,b)=>b.t-a.t).map((p,i)=>`<li><span>${i+1}. ${esc(p.n)}</span><span>${fmt(p.t)}</span></li>`).join('')}</ol><button class="big" data-a="again">Spela igen med samma spelare</button><button class="link" data-a="close">Tillbaka och rätta poäng</button></div>`;
+    h=`<div class="win"><div class="fan" aria-hidden="true">${fan()}</div><h2>${esc(w.name)} vann!</h2><ol>${S.players.map(p=>({n:p.name,t:total(p.id)})).sort((a,b)=>b.t-a.t).map((p,i)=>`<li><span>${i+1}. ${esc(p.n)}</span><span>${fmt(p.t)}</span></li>`).join('')}</ol><button class="big" data-a="again">Samma spelare</button><button class="ghost alt" data-a="new">Nytt spel</button><button class="link" data-a="close">Tillbaka och rätta poäng</button></div>`;
   }
   const id=ui.k+(ui.id||''),same=$('sheet').dataset.k===id,y=$('sheet').scrollTop;
   $('sheet').innerHTML=h;$('sheet').dataset.k=id;$('sheet').scrollTop=same&&was?y:0;if(!was)$('sheet').focus({preventScroll:true});
@@ -227,6 +228,7 @@ function add(inp){
 function join(n){mark();S.players.push({id:'p'+S.seq++,name:n});remember(n);edit=false}
 const tog=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)};
 const act={
+  clear:()=>{S.players=[];edit=false},
   pick:b=>join(b.dataset.n),
   forget:b=>{known=known.filter(k=>k!==b.dataset.n);keep();if(!known.some(k=>!S.players.some(p=>same(p.name,k))))edit=false},
   edit:()=>{edit=!edit},
