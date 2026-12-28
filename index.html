@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flip-poäng">
+<meta name="theme-color" content="#c2183c">
+<meta name="robots" content="noindex">
+<title>Poängräknare Flip 7 Vengeance</title>
+<meta name="claude:search" content="Poängräknare på svenska för kortspelet Flip 7: With a Vengeance, även Brutal Mode. Man lägger till spelare, trycker på korten varje spelare har och får poängen uträknad automatiskt, med ställning, historik, ångra och vinnare. Körsbärsröd mobilapp med färgglada sifferkort. Score keeper, scoreboard, protokoll.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#c2183c;--on:#fff;--card:#fff;--ink:#2a0d16;--soft:#6d4a55;--line:#ead9de;--tint:#fbeff2;--sun:#ffd23f;--cta:#c2183c}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#5c0d20;--card:#26131a;--ink:#fff1f4;--soft:#cfa9b4;--line:#4a2a35;--tint:#371c26;--cta:#e23b5e}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#5c0d20;--card:#26131a;--ink:#fff1f4;--soft:#cfa9b4;--line:#4a2a35;--tint:#371c26;--cta:#e23b5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;touch-action:manipulation;min-height:44px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}[hidden]{display:none!important}
+h1,h2{margin:0;line-height:1.1;font-weight:800}
+.app{max-width:560px;margin:auto;padding:16px 16px 120px}
+.big{width:100%;min-height:56px;border-radius:16px;background:var(--sun);color:#2a0d16;font-weight:800;font-size:18px;padding:10px 16px}
+.big:disabled{opacity:.5;cursor:default}
+.ghost{border-radius:14px;background:var(--tint);font-weight:600;padding:8px 14px}
+.foot{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg)}
+.foot .big{display:block;max-width:528px;margin:auto}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.fan{display:flex;justify-content:center;height:128px;padding-top:18px}
+.fan b{width:62px;height:90px;margin:0 -9px;border-radius:10px;border:4px solid #fff;color:#fff;font-size:32px;font-weight:800;display:grid;place-items:center;box-shadow:0 3px 8px #0004}
+#setup h1{color:var(--on);font-size:34px;text-align:center;margin:6px 0 18px}
+.box{background:var(--card);border-radius:20px;padding:16px}
+.box h2{font-size:19px;margin-bottom:10px}
+.add{display:flex;gap:8px}.add input{flex:1;min-height:52px;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:0 14px}
+.add button{background:var(--cta);color:#fff;border-radius:14px;padding:0 18px;font-weight:600}
+.known{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.known p{flex-basis:100%;margin:0;color:var(--soft);font-size:15px}.known button{background:var(--tint);border-radius:12px;padding:0 14px;font-weight:600;overflow-wrap:anywhere}.known .ed{background:none;text-decoration:underline;color:var(--soft);font-weight:400;font-size:15px;padding:0 6px}
+.names{list-style:none;margin:10px 0 0;padding:0}
+.names li{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);min-height:52px}
+.names span{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.names button{width:44px;font-size:20px;color:var(--soft)}.names button:disabled{opacity:.25}
+.seg{display:flex;gap:8px}.seg button{flex:1;border-radius:12px;background:var(--tint);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--cta);color:#fff}
+.hint{color:var(--soft);font-size:15px;margin:10px 0 0}
+</style>
+<main id="setup" class="app" hidden>
+  <div class="fan" id="fan" aria-hidden="true"></div>
+  <h1>Vilka spelar?</h1>
+  <section class="box">
+    <form class="add" id="addform"><input id="newname" maxlength="16" placeholder="Namn" aria-label="Spelarens namn" autocomplete="off" enterkeyhint="done"><button>Lägg till</button></form>
+    <div id="known"></div>
+    <ul class="names" id="names"></ul>
+    <p class="hint" id="order">Lägg till spelarna i den ordning ni sitter.</p>
+  </section>
+  <section class="box" style="margin-top:14px"><h2>Spela till</h2><div class="seg" id="targets"></div><h2 style="margin-top:18px">Spelläge</h2><div class="seg" id="modes"></div><p class="hint" id="mhint"></p></section>
+  <div class="foot"><button class="big" id="start" data-a="start">Starta spelet</button></div>
+</main>
+
+<style>
+.top{display:flex;align-items:center;gap:8px;color:var(--on);margin-bottom:14px}
+.top div{flex:1}.top h1{font-size:32px;white-space:nowrap}.top p{margin:2px 0 0}
+.top button{background:#0003;border-radius:14px;padding:0 14px;font-weight:600}.top button:disabled{opacity:.4}
+.pl{display:grid;grid-template-columns:1fr auto 84px;gap:2px 12px;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:18px;padding:12px 12px 12px 16px;margin-bottom:10px}
+.pl .n{font-weight:600;font-size:19px;overflow-wrap:anywhere}
+.pl .t{font-weight:800;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1}
+.pl .r{grid-row:1/3;grid-column:3;align-self:stretch;display:grid;place-items:center;text-align:center;border-radius:12px;background:var(--sun);color:#2a0d16;font-weight:800;min-height:52px;font-size:16px;line-height:1.15}
+.pl .r.ok{background:var(--tint);color:var(--ink);font-size:20px}
+.pl .r small{display:block;font-size:13px;font-weight:600}
+.pl .bar{grid-column:1/3;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.pl .bar i{display:block;height:100%;background:var(--cta);border-radius:9px;transition:width .4s}
+.tag{font-size:13px;font-weight:600;background:var(--tint);border-radius:8px;padding:2px 7px;margin-left:4px;display:inline-block;white-space:nowrap}
+</style>
+<main id="play" class="app" hidden>
+  <header class="top"><div><h1 id="rh"></h1><p id="rs"></p></div><button data-a="undo" id="undo">Ångra</button><button data-a="menu">Meny</button></header>
+  <div id="list"></div>
+  <div class="foot"><button class="big" id="next" data-a="next"></button></div>
+</main>
+
+<style>
+.veil{position:fixed;inset:0;background:#1a060ccc;display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:100%;overflow-y:auto;border-radius:24px 24px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));animation:up .2s}
+@keyframes up{from{transform:translateY(40px)}}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sh h2{flex:1;font-size:24px;overflow:hidden;text-overflow:ellipsis}
+.sh output{font-size:42px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.x{width:44px;font-size:22px;border-radius:12px;background:var(--tint)}
+.g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.k{padding:0;min-height:58px;border-radius:12px;font-size:24px;font-weight:800;background:var(--tint);border:3px solid var(--c,var(--line))}
+.k[aria-pressed=true]{background:var(--c);color:#fff;transform:translateY(-3px);box-shadow:0 4px 0 #0003}
+.k:disabled{opacity:.3}.m .k{font-size:19px;min-height:50px;--c:#8a4b00}.m{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:10px}
+.pad{grid-template-columns:repeat(3,minmax(0,1fr))}
+.msg{min-height:26px;margin:10px 0;font-size:15px;color:var(--soft)}.msg.f{color:var(--ink);font-weight:800}
+.row{display:flex;gap:10px;margin-bottom:6px;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--card);padding:8px 0;z-index:1}.row .bust{flex:0 0 38%;background:var(--tint);border-radius:16px;font-weight:800;min-height:56px}
+.k small{display:block;font-size:13px;line-height:1;font-weight:600}.give{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.give button{background:var(--tint);border-radius:12px;padding:0 12px;font-weight:600;font-size:15px}.give button[aria-pressed=true]{background:var(--cta);color:#fff}
+@media(max-width:350px){.m{gap:5px}.m .k{font-size:16px}.top h1{font-size:27px}}
+.link{width:100%;text-decoration:underline;color:var(--soft)}
+.menu button{display:block;width:100%;text-align:left;border-top:1px solid var(--line);min-height:56px;font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:center;padding:2px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}thead th{border:0;max-width:90px;overflow:hidden;text-overflow:ellipsis;padding:6px}td button{width:100%;min-width:52px;border-radius:8px}tfoot td,tfoot th{font-weight:800;padding:12px 4px}
+.win{text-align:center}.win h2{font-size:40px;margin:8px 0;overflow-wrap:anywhere}.win ol{list-style:none;padding:0;margin:14px 0;text-align:left}.win li{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:10px 4px;font-weight:600}
+</style>
+<div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), KEY='flip7-poang-v1';
+const C=['#5b5560','#a8326e','#a33bb0','#7443c9','#4456cf','#1f6fc4','#007d92','#00805f','#3f7d18','#8c6a00','#b45309','#c8411b','#b3152f','#7a1020','#7a1020'];
+const val=n=>n===14?13:n;
+const MODS=['h',2,4,6,8,10];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=n=>String(n).replace('-','−');
+let S={phase:'setup',players:[],target:200,brutal:false,v:2,rounds:[{}],seq:1}, ui=null, undo=[];
+const up2=d=>{if(d.v!==2){d.v=2;d.brutal=false;d.rounds.forEach(r=>Object.keys(r).forEach(k=>{if(!r[k].bust)r[k]={s:r[k].s,mode:'num'}}))}return d};
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.players))S=up2(d)}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const KK='flip7-spelare-v1';let known=[],edit=false;
+const same=(a,b)=>a.toLocaleLowerCase('sv')===b.toLocaleLowerCase('sv');
+const keep=()=>{try{localStorage.setItem(KK,JSON.stringify(known))}catch(e){}};
+const remember=n=>{known=[n,...known.filter(k=>!same(k,n))].slice(0,30);keep()};
+const loadKnown=()=>{try{const k=JSON.parse(localStorage.getItem(KK));if(Array.isArray(k))known=k.filter(n=>typeof n==='string')}catch(e){}
+  S.players.forEach(p=>{if(!known.some(k=>same(k,p.name)))remember(p.name)})};
+const chips=()=>{const l=known.filter(k=>!S.players.some(p=>same(p.name,k)));
+  return l.length?`<div class="known"><p>${edit?'Tryck på namnet du vill glömma':'Tidigare spelare'}</p>${l.map(n=>`<button type="button" data-a="${edit?'forget':'pick'}" data-n="${esc(n)}" aria-label="${edit?'Glöm':'Lägg till'} ${esc(n)}">${edit?'✕':'+'} ${esc(n)}</button>`).join('')}<button type="button" class="ed" data-a="edit">${edit?'Klar':'Ta bort namn'}</button></div>`:''};
+const mark=()=>{undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()};
+const cur=()=>S.rounds.length-1;
+const pts=(r,id)=>(r[id]?r[id].s:0)-15*Object.values(r).filter(e=>e.give===id).length;
+const total=id=>S.rounds.reduce((a,r)=>a+pts(r,id),0);
+const player=id=>S.players.find(p=>p.id===id);
+const left=()=>S.players.filter(p=>!S.rounds[cur()][p.id]);
+const winner=()=>{
+  if(!S.players.length||left().length)return null;
+  const t=S.players.map(p=>({p,t:total(p.id)})).sort((a,b)=>b.t-a.t);
+  if(t[0].t<S.target)return null;
+  return t[1]&&t[1].t===t[0].t?'tie':t[0].p;
+};
+const minus=d=>d.mods.reduce((a,m)=>a+(m==='h'?0:m),0);
+const gives=d=>S.brutal&&d.mode==='cards'&&d.nums.length===7&&d.give&&player(d.give)?d.give:null;
+const calc=d=>{
+  if(d.mode==='num')return (parseInt(d.txt,10)||0)*(d.neg&&S.brutal?-1:1);
+  const f=d.nums.length===7;
+  let v=d.nums.includes(0)&&!f?0:d.nums.reduce((a,n)=>a+val(n),0);
+  if(d.mods.includes('h'))v=Math.floor(v/2);
+  v-=minus(d);
+  if(!S.brutal)v=Math.max(0,v);
+  return v+(f&&!gives(d)?15:0);
+};
+const bustPts=d=>S.brutal&&d.mode==='cards'?0-minus(d):0;
+
+function names(){
+  return S.players.map((p,i)=>`<li><span>${esc(p.name)}</span><button data-a="up" data-id="${p.id}" aria-label="Flytta upp ${esc(p.name)}" ${i?'':'disabled'}>↑</button><button data-a="del" data-id="${p.id}" aria-label="Ta bort ${esc(p.name)}">✕</button></li>`).join('');
+}
+function draw(){
+  const s=S.phase==='setup';
+  $('setup').hidden=!s;$('play').hidden=s;
+  if(s){
+    $('known').innerHTML=chips();
+    $('names').innerHTML=names();
+    $('targets').innerHTML=[100,200,300].map(t=>`<button data-a="target" data-t="${t}" aria-pressed="${S.target===t}">${t}</button>`).join('');
+    $('modes').innerHTML=[[0,'Vanligt'],[1,'Brutal Mode']].map(([v,t])=>`<button data-a="brutal" data-v="${v}" aria-pressed="${!!v===!!S.brutal}">${t}</button>`).join('');
+    $('mhint').textContent=S.brutal?'Rundan kan ge minuspoäng, och Flip 7 kan ge någon annan −15.':'En runda kan aldrig ge mindre än 0 poäng.';
+    const n=S.players.length;
+    $('start').disabled=n<2;$('start').textContent=n<2?'Lägg till minst 2 spelare':`Starta med ${n} spelare`;
+  }else{
+    const r=S.rounds[cur()],l=left(),w=winner(),tot=S.players.map(p=>total(p.id)),max=Math.max(...tot);
+    const dealer=S.players[cur()%S.players.length];
+    $('rh').textContent='Runda '+(cur()+1);
+    $('rs').textContent=`Först till ${S.target}${S.brutal?', brutal':''}`;
+    $('undo').disabled=!undo.length;
+    $('list').innerHTML=S.players.map((p,i)=>{const e=r[p.id];
+      return `<button class="pl" data-a="score" data-id="${p.id}"><span class="n">${esc(p.name)}${tot[i]===max&&max>0?'<span class="tag">Leder</span>':''}${p===dealer?'<span class="tag">Delar ut</span>':''}</span><span class="t">${fmt(tot[i])}</span><span class="r${e?' ok':''}">${e?(e.bust&&!pts(r,p.id)?'Sprack':`<span>${pts(r,p.id)<0?'':'+'}${fmt(pts(r,p.id))}${e.bust?'<small>Sprack</small>':''}${e.nums&&e.nums.length===7?'<small>Flip 7!</small>':''}</span>`):'Ange poäng'}</span><span class="bar"><i style="width:${Math.max(0,Math.min(100,tot[i]/S.target*100))}%"></i></span></button>`}).join('');
+    $('next').textContent=l.length?(l.length===S.players.length?'Räkna poäng':`Fortsätt räkna, ${l.length} kvar`):w&&w!=='tie'?'Visa vinnaren':w==='tie'?'Oavgjort! Spela en runda till':'Nästa runda';
+  }
+  sheet();
+}
+function sheet(){
+  const was=!$('veil').hidden;
+  $('veil').hidden=!ui;document.body.style.overflow=ui?'hidden':'';
+  if(!ui)return;
+  const x='<button class="x" data-a="close" aria-label="Stäng">✕</button>';let h='';
+  if(ui.k==='score'){
+    const d=ui,p=player(d.id);if(!p){ui=null;return sheet()}
+    const v=calc(d),full=d.nums.length===7,any=d.mode==='num'?d.txt!=='':d.nums.length+d.mods.length>0;
+    const more=d.r===cur()&&left().some(q=>q.id!==d.id);
+    h=`<div class="sh"><h2>${esc(p.name)}</h2><output aria-live="polite">${fmt(v)}</output>${x}</div>`;
+    if(d.mode==='num')h+=`<div class="g pad">${[1,2,3,4,5,6,7,8,9,'±',0,'⌫'].map(k=>`<button class="k" data-a="key" data-v="${k}" ${k==='±'&&!S.brutal?'disabled':''} aria-label="${k==='±'?'Byt plus eller minus':k==='⌫'?'Radera':k}">${k}</button>`).join('')}</div><p class="msg">${S.brutal?'± ger minuspoäng.':'Skriv rundans färdiga poäng.'}</p>`;
+    else h+=`<div class="g">${C.map((c,n)=>{const on=d.nums.includes(n);return `<button class="k" style="--c:${c}" data-a="num" data-v="${n}" aria-pressed="${on}" ${n===14?'aria-label="Andra 13, Lucky 13"':''} ${full&&!on?'disabled':''}>${val(n)}${n===14?'<small>Lucky</small>':''}</button>`}).join('')}</div>
+<div class="g m">${MODS.map(m=>`<button class="k" data-a="mod" data-v="${m}" aria-pressed="${d.mods.includes(m)}">${m==='h'?'÷2':'−'+m}</button>`).join('')}</div>
+<p class="msg${full?' f':''}">${full?(gives(d)?`Flip 7! ${esc(player(d.give).name)} får −15.`:'Flip 7! 15 bonuspoäng är inräknade.'):d.nums.includes(0)?`Nollan nollar sifferkorten utan Flip 7. ${d.nums.length} av 7 kort.`:d.nums.length?`${d.nums.length} av 7 sifferkort`:'Tryck på korten som ligger framför spelaren.'}</p>${full&&S.brutal?`<div class="give"><button data-a="give" data-id="" aria-pressed="${!gives(d)}">+15 själv</button>${S.players.filter(q=>q.id!==d.id).map(q=>`<button data-a="give" data-id="${q.id}" aria-pressed="${gives(d)===q.id}">−15 till ${esc(q.name)}</button>`).join('')}</div>`:''}`;
+    h+=`<div class="row"><button class="bust" data-a="bust">Sprack, ${fmt(bustPts(d))} p</button><button class="big" data-a="ok" ${any?'':'disabled'}>${more?'Spara, nästa':'Spara'}</button></div>
+<button class="link" data-a="mode">${d.mode==='num'?'Välj kort i stället':'Skriv in poängen själv'}</button>`;
+  }else if(ui.k==='menu'){
+    h=`<div class="sh"><h2>Meny</h2>${x}</div><div class="menu"><button data-a="hist">Alla rundor, visa och rätta</button><button data-a="players">Ändra spelare</button><button data-a="rules">Så räknas poängen</button><button data-a="${ui.sure?'new':'ask'}">${ui.sure?'Tryck igen för att avsluta spelet':'Nytt spel'}</button></div>`;
+  }else if(ui.k==='rules'){
+    h=`<div class="sh"><h2>Så räknas poängen</h2>${x}</div><p>1. Summera sifferkorten.<br>2. Med ÷2 halveras summan, avrundat nedåt.<br>3. Dra av minuskorten.${S.brutal?' Rundan kan bli minus.':' Lägst blir 0.'}<br>4. Flip 7, alltså sju sifferkort, ger 15 extra poäng.${S.brutal?' Du kan i stället ge någon annan −15.':''}</p><p><b>Nollan:</b> sifferkorten ger 0 om du inte får Flip 7.<br><b>Lucky 13:</b> du får ha två 13. Båda räknas.<br><b>Unlucky 7:</b> släng dina andra siffer- och minuskort, behåll sjuan.</p><p>Högst poäng vinner när någon har nått ${S.target} efter en runda.</p>`;
+  }else if(ui.k==='players'){
+    h=`<div class="sh"><h2>Spelare</h2>${x}</div><form class="add" id="addform2"><input id="newname2" maxlength="16" placeholder="Namn" aria-label="Ny spelares namn" autocomplete="off"><button>Lägg till</button></form>${chips()}<ul class="names">${names()}</ul><p class="hint">Tar du bort någon försvinner poängen. Du kan ångra.</p>`;
+  }else if(ui.k==='hist'){
+    h=`<div class="sh"><h2>Alla rundor</h2>${x}</div><p class="hint" style="margin:0 0 8px">Tryck på en siffra för att rätta den.</p><div class="scroll"><table><thead><tr><th></th>${S.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${S.rounds.map((r,i)=>`<tr><th>${i+1}</th>${S.players.map(p=>`<td><button data-a="score" data-r="${i}" data-id="${p.id}" aria-label="Runda ${i+1}, ${esc(p.name)}">${r[p.id]?fmt(pts(r,p.id)):'–'}</button></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Σ</th>${S.players.map(p=>`<td>${fmt(total(p.id))}</td>`).join('')}</tr></tfoot></table></div>`;
+  }else if(ui.k==='win'){
+    const w=winner();if(!w||w==='tie'){ui=null;return sheet()}
+    h=`<div class="win"><div class="fan" aria-hidden="true">${fan()}</div><h2>${esc(w.name)} vann!</h2><ol>${S.players.map(p=>({n:p.name,t:total(p.id)})).sort((a,b)=>b.t-a.t).map((p,i)=>`<li><span>${i+1}. ${esc(p.n)}</span><span>${fmt(p.t)}</span></li>`).join('')}</ol><button class="big" data-a="again">Spela igen med samma spelare</button><button class="link" data-a="close">Tillbaka och rätta poäng</button></div>`;
+  }
+  const id=ui.k+(ui.id||''),same=$('sheet').dataset.k===id,y=$('sheet').scrollTop;
+  $('sheet').innerHTML=h;$('sheet').dataset.k=id;$('sheet').scrollTop=same&&was?y:0;if(!was)$('sheet').focus({preventScroll:true});
+}
+const fan=()=>[1,4,7,10,12].map((n,i)=>`<b style="background:${C[n]};transform:rotate(${(i-2)*11}deg) translateY(${Math.abs(i-2)*Math.abs(i-2)*4}px)">${n}</b>`).join('');
+function open(id,r=cur(),back=null){
+  const e=S.rounds[r][id];
+  ui={k:'score',id,r,back,mode:e&&e.mode||S.mode||'cards',nums:e&&e.nums?[...e.nums]:[],mods:e&&e.mods?[...e.mods]:[],give:e&&e.give||null,txt:e&&e.mode==='num'?String(Math.abs(e.s)):'',neg:!!e&&e.mode==='num'&&e.s<0};
+}
+function commit(bust){
+  const d=ui;mark();S.mode=d.mode;
+  S.rounds[d.r][d.id]=bust?{s:bustPts(d),bust:true,mode:d.mode,mods:d.mode==='cards'?d.mods:[]}:{s:calc(d),mode:d.mode,nums:d.mode==='cards'?d.nums:[],mods:d.mode==='cards'?d.mods:[],give:gives(d)};
+  if(d.back){ui={k:d.back};return}
+  const i=S.players.findIndex(p=>p.id===d.id),ord=[...S.players.slice(i+1),...S.players.slice(0,i)],n=ord.find(p=>!S.rounds[cur()][p.id]);
+  if(n)open(n.id);else ui=winner()&&winner()!=='tie'?{k:'win'}:null;
+}
+function add(inp){
+  const n=inp.value.trim();if(!n)return;
+  join(n);inp.value='';
+}
+function join(n){mark();S.players.push({id:'p'+S.seq++,name:n});remember(n);edit=false}
+const tog=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)};
+const act={
+  pick:b=>join(b.dataset.n),
+  forget:b=>{known=known.filter(k=>k!==b.dataset.n);keep();if(!known.some(k=>!S.players.some(p=>same(p.name,k))))edit=false},
+  edit:()=>{edit=!edit},
+  target:b=>{S.target=+b.dataset.t},
+  brutal:b=>{S.brutal=b.dataset.v==='1'},
+  give:b=>{ui.give=b.dataset.id||null},
+  start:()=>{S.phase='play';S.rounds=[{}];undo=[];scrollTo(0,0)},
+  up:b=>{mark();const i=S.players.findIndex(p=>p.id===b.dataset.id);S.players.splice(i-1,0,S.players.splice(i,1)[0])},
+  del:b=>{if(S.phase==='play'&&S.players.length<=2)return;mark();const id=b.dataset.id;S.players=S.players.filter(p=>p.id!==id);S.rounds.forEach(r=>delete r[id])},
+  score:b=>open(b.dataset.id,b.dataset.r===undefined?cur():+b.dataset.r,b.dataset.r===undefined?null:'hist'),
+  num:b=>tog(ui.nums,+b.dataset.v),
+  mod:b=>tog(ui.mods,b.dataset.v==='h'?'h':+b.dataset.v),
+  key:b=>{const v=b.dataset.v;if(v==='±')ui.neg=!ui.neg;else if(v==='⌫')ui.txt=ui.txt.slice(0,-1);else if(ui.txt.length<3)ui.txt=String(+(ui.txt+v))},
+  mode:()=>{ui.mode=ui.mode==='num'?'cards':'num'},
+  bust:()=>commit(true),ok:()=>commit(false),
+  close:()=>{ui=ui&&ui.back?{k:ui.back}:null},
+  menu:()=>{ui={k:'menu'}},hist:()=>{ui={k:'hist'}},players:()=>{edit=false;ui={k:'players'}},rules:()=>{ui={k:'rules'}},
+  ask:()=>{ui.sure=true},
+  new:()=>{S.phase='setup';S.rounds=[{}];ui=null;undo=[];scrollTo(0,0)},
+  again:()=>{mark();S.players.push(S.players.shift());S.rounds=[{}];ui=null},
+  undo:()=>{const u=undo.pop();if(u)S=JSON.parse(u);ui=null},
+  next:()=>{const l=left(),w=winner();if(l.length)open(l[0].id);else if(w&&w!=='tie')ui={k:'win'};else{mark();S.rounds.push({});scrollTo(0,0)}}
+};
+const done=()=>{save();draw();try{window.claude?.hot?.snapshot(()=>({S,ui,undo}))}catch(e){}};
+document.addEventListener('click',e=>{
+  if(e.target===$('veil')){act.close();return done()}
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  act[b.dataset.a](b);done();
+});
+document.addEventListener('submit',e=>{e.preventDefault();const two=e.target.id==='addform2';add(two?$('newname2'):$('newname'));done();$(two?'newname2':'newname').focus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui){act.close();done()}});
+$('fan').innerHTML=fan();
+const boot=d=>{load();if(d&&d.S){const old=d.S.v!==2;S=up2(d.S);ui=old?null:d.ui||null;undo=old?[]:d.undo||[]}loadKnown();draw()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
