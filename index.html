@@ -61,6 +61,7 @@ h1,h2{margin:0;line-height:1.1;font-weight:800}
     <p class="hint" id="order">Lägg till spelarna i den ordning ni sitter.</p>
   </section>
   <section class="box" style="margin-top:14px"><h2>Spela till</h2><div class="seg" id="targets"></div><h2 style="margin-top:18px">Spelläge</h2><div class="seg" id="modes"></div><p class="hint" id="mhint"></p></section>
+  <button class="serie" id="serie" data-a="serie">Highscore</button>
   <div class="foot"><button class="big" id="start" data-a="start">Starta spelet</button></div>
 </main>
 
@@ -103,6 +104,8 @@ h1,h2{margin:0;line-height:1.1;font-weight:800}
 .link{width:100%;text-decoration:underline;color:var(--soft)}
 .menu button{display:block;width:100%;text-align:left;border-top:1px solid var(--line);min-height:56px;font-weight:600}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:center;padding:2px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}thead th{border:0;max-width:90px;overflow:hidden;text-overflow:ellipsis;padding:6px}td button{width:100%;min-width:52px;border-radius:8px}tfoot td,tfoot th{font-weight:800;padding:12px 4px}
+.st td,.st th{padding:11px 4px}.st .l{text-align:left;overflow-wrap:anywhere}.st thead th{font-size:14px;color:var(--soft);font-weight:600;max-width:none}.st tbody td{font-weight:600}.st .v{font-size:22px;font-weight:800}.st .one td{background:var(--sun);color:#2a0d16;border-color:transparent}.st .one td:first-child{border-radius:12px 0 0 12px}.st .one td:last-child{border-radius:0 12px 12px 0}
+#setup .serie{display:block;width:100%;margin:14px 0 0;min-height:52px;border-radius:16px;background:#0003;border:2px solid var(--sun);color:#fff;font-weight:800;font-size:18px}
 .win{text-align:center}.alt{width:100%;min-height:56px;border-radius:16px;margin:10px 0 4px;font-size:18px}.win h2{font-size:40px;margin:8px 0;overflow-wrap:anywhere}.win ol{list-style:none;padding:0;margin:14px 0;text-align:left}.win li{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:10px 4px;font-weight:600}
 </style>
 <div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
@@ -127,6 +130,23 @@ const loadKnown=()=>{try{const k=JSON.parse(localStorage.getItem(KK));if(Array.i
   S.players.forEach(p=>{if(!known.some(k=>same(k,p.name)))remember(p.name)})};
 const chips=()=>{const l=known.filter(k=>!S.players.some(p=>same(p.name,k)));
   return l.length?`<div class="known"><p>${edit?'Tryck på namnet du vill glömma':'Tidigare spelare'}</p>${l.map(n=>`<button type="button" data-a="${edit?'forget':'pick'}" data-n="${esc(n)}" aria-label="${edit?'Glöm':'Lägg till'} ${esc(n)}">${edit?'✕':'+'} ${esc(n)}</button>`).join('')}<button type="button" class="ed" data-a="edit">${edit?'Klar':'Ta bort namn'}</button></div>`:''};
+const SK='flip7-serie-v1';let games=[];
+const loadGames=()=>{try{const g=JSON.parse(localStorage.getItem(SK));if(Array.isArray(g))games=g.filter(x=>x&&typeof x.w==='string'&&Array.isArray(x.p))}catch(e){}};
+const gid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// Ett spel räknas en gång. Rättas poängen efteråt uppdateras eller tas resultatet bort.
+const sync=()=>{
+  if(S.phase!=='play')return;
+  if(!S.gid)S.gid=gid();
+  const w=winner(),i=games.findIndex(g=>g.g===S.gid),old=JSON.stringify(games);
+  if(w&&w!=='tie'&&S.gid!==S.skip){const e={g:S.gid,w:w.name,p:S.players.map(p=>p.name),d:i<0?Date.now():games[i].d};i<0?games.push(e):games[i]=e}
+  else if(i>=0)games.splice(i,1);
+  if(JSON.stringify(games)!==old)try{localStorage.setItem(SK,JSON.stringify(games))}catch(e){}
+};
+const standings=()=>{
+  const m=new Map(),k=n=>n.toLocaleLowerCase('sv');
+  games.forEach(g=>{new Map(g.p.map(n=>[k(n),n])).forEach((n,i)=>{const e=m.get(i)||{w:0,s:0};e.n=n;e.s++;if(i===k(g.w))e.w++;m.set(i,e)})});
+  return [...m.values()].sort((a,b)=>b.w-a.w||a.s-b.s||a.n.localeCompare(b.n,'sv'));
+};
 const mark=()=>{undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()};
 const cur=()=>S.rounds.length-1;
 const pts=(r,id)=>(r[id]?r[id].s:0)-15*Object.values(r).filter(e=>e.give===id).length;
@@ -195,16 +215,19 @@ function sheet(){
     h+=`<div class="row"><button class="bust" data-a="bust">Sprack, ${fmt(bustPts(d))} p</button><button class="big" data-a="ok" ${any?'':'disabled'}>${more?'Spara, nästa':'Spara'}</button></div>
 <button class="link" data-a="mode">${d.mode==='num'?'Välj kort i stället':'Skriv in poängen själv'}</button>`;
   }else if(ui.k==='menu'){
-    h=`<div class="sh"><h2>Meny</h2>${x}</div><div class="menu"><button data-a="hist">Alla rundor, visa och rätta</button><button data-a="players">Ändra spelare</button><button data-a="rules">Så räknas poängen</button><button data-a="${ui.sure?'new':'ask'}">${ui.sure?'Tryck igen för att avsluta spelet':'Nytt spel'}</button></div>`;
+    h=`<div class="sh"><h2>Meny</h2>${x}</div><div class="menu"><button data-a="serie">Highscore</button><button data-a="hist">Alla rundor, visa och rätta</button><button data-a="players">Ändra spelare</button><button data-a="rules">Så räknas poängen</button><button data-a="${ui.sure?'new':'ask'}">${ui.sure?'Tryck igen för att avsluta spelet':'Nytt spel'}</button></div>`;
   }else if(ui.k==='rules'){
     h=`<div class="sh"><h2>Så räknas poängen</h2>${x}</div><p>1. Summera sifferkorten.<br>2. Med ÷2 halveras summan, avrundat nedåt.<br>3. Dra av minuskorten.${S.brutal?' Rundan kan bli minus.':' Lägst blir 0.'}<br>4. Flip 7, alltså sju sifferkort, ger 15 extra poäng.${S.brutal?' Du kan i stället ge någon annan −15.':''}</p><p><b>Nollan:</b> sifferkorten ger 0 om du inte får Flip 7.<br><b>Lucky 13:</b> du får ha två 13. Båda räknas.<br><b>Unlucky 7:</b> släng dina andra siffer- och minuskort, behåll sjuan.</p><p>Högst poäng vinner när någon har nått ${S.target} efter en runda.</p>`;
   }else if(ui.k==='players'){
     h=`<div class="sh"><h2>Spelare</h2>${x}</div><form class="add" id="addform2"><input id="newname2" maxlength="16" placeholder="Namn" aria-label="Ny spelares namn" autocomplete="off"><button>Lägg till</button></form>${chips()}<ul class="names">${names()}</ul><p class="hint">Tar du bort någon försvinner poängen. Du kan ångra.</p>`;
   }else if(ui.k==='hist'){
     h=`<div class="sh"><h2>Alla rundor</h2>${x}</div><p class="hint" style="margin:0 0 8px">Tryck på en siffra för att rätta den.</p><div class="scroll"><table><thead><tr><th></th>${S.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${S.rounds.map((r,i)=>`<tr><th>${i+1}</th>${S.players.map(p=>`<td><button data-a="score" data-r="${i}" data-id="${p.id}" aria-label="Runda ${i+1}, ${esc(p.name)}">${r[p.id]?fmt(pts(r,p.id)):'–'}</button></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Σ</th>${S.players.map(p=>`<td>${fmt(total(p.id))}</td>`).join('')}</tr></tfoot></table></div>`;
+  }else if(ui.k==='serie'){
+    const t=standings();let pl=0;
+    h=`<div class="sh"><h2>Highscore</h2>${x}</div>`+(t.length?`<table class="st"><thead><tr><th></th><th class="l">Spelare</th><th>Vinster</th><th>Spel</th><th>Vinst%</th></tr></thead><tbody>${t.map((e,i)=>{if(!i||t[i-1].w!==e.w||t[i-1].s!==e.s)pl=i+1;return `<tr class="${pl===1&&e.w?'one':''}"><td>${pl}</td><td class="l">${esc(e.n)}</td><td class="v">${e.w}</td><td>${e.s}</td><td>${Math.round(e.w/e.s*100)}%</td></tr>`}).join('')}</tbody></table><button class="link" style="margin-top:14px" data-a="${ui.sure?'zero':'ask'}">${ui.sure?'Tryck igen för att radera alla vinster':'Nollställ highscore'}</button>`:'<p>Här samlas vinsterna när ni har spelat klart ett spel.</p>');
   }else if(ui.k==='win'){
     const w=winner();if(!w||w==='tie'){ui=null;return sheet()}
-    h=`<div class="win"><div class="fan" aria-hidden="true">${fan()}</div><h2>${esc(w.name)} vann!</h2><ol>${S.players.map(p=>({n:p.name,t:total(p.id)})).sort((a,b)=>b.t-a.t).map((p,i)=>`<li><span>${i+1}. ${esc(p.n)}</span><span>${fmt(p.t)}</span></li>`).join('')}</ol><button class="big" data-a="again">Samma spelare</button><button class="ghost alt" data-a="new">Nytt spel</button><button class="link" data-a="close">Tillbaka och rätta poäng</button></div>`;
+    h=`<div class="win"><div class="fan" aria-hidden="true">${fan()}</div><h2>${esc(w.name)} vann!</h2><ol>${S.players.map(p=>({n:p.name,t:total(p.id)})).sort((a,b)=>b.t-a.t).map((p,i)=>`<li><span>${i+1}. ${esc(p.n)}</span><span>${fmt(p.t)}</span></li>`).join('')}</ol><button class="big" data-a="again">Samma spelare</button><button class="ghost alt" data-a="new">Nytt spel</button><button class="link" data-a="serie">Highscore</button><button class="link" data-a="close">Tillbaka och rätta poäng</button></div>`;
   }
   const id=ui.k+(ui.id||''),same=$('sheet').dataset.k===id,y=$('sheet').scrollTop;
   $('sheet').innerHTML=h;$('sheet').dataset.k=id;$('sheet').scrollTop=same&&was?y:0;if(!was)$('sheet').focus({preventScroll:true});
@@ -228,6 +251,8 @@ function add(inp){
 function join(n){mark();S.players.push({id:'p'+S.seq++,name:n});remember(n);edit=false}
 const tog=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)};
 const act={
+  serie:()=>{ui={k:'serie',back:ui&&ui.k}},
+  zero:()=>{games=[];S.skip=S.gid;undo=[];try{localStorage.removeItem(SK)}catch(e){}ui.sure=false},
   clear:()=>{S.players=[];edit=false},
   pick:b=>join(b.dataset.n),
   forget:b=>{known=known.filter(k=>k!==b.dataset.n);keep();if(!known.some(k=>!S.players.some(p=>same(p.name,k))))edit=false},
@@ -235,7 +260,7 @@ const act={
   target:b=>{S.target=+b.dataset.t},
   brutal:b=>{S.brutal=b.dataset.v==='1'},
   give:b=>{ui.give=b.dataset.id||null},
-  start:()=>{S.phase='play';S.rounds=[{}];undo=[];scrollTo(0,0)},
+  start:()=>{S.phase='play';S.gid=gid();S.rounds=[{}];undo=[];scrollTo(0,0)},
   up:b=>{mark();const i=S.players.findIndex(p=>p.id===b.dataset.id);S.players.splice(i-1,0,S.players.splice(i,1)[0])},
   del:b=>{if(S.phase==='play'&&S.players.length<=2)return;mark();const id=b.dataset.id;S.players=S.players.filter(p=>p.id!==id);S.rounds.forEach(r=>delete r[id])},
   score:b=>open(b.dataset.id,b.dataset.r===undefined?cur():+b.dataset.r,b.dataset.r===undefined?null:'hist'),
@@ -248,11 +273,11 @@ const act={
   menu:()=>{ui={k:'menu'}},hist:()=>{ui={k:'hist'}},players:()=>{edit=false;ui={k:'players'}},rules:()=>{ui={k:'rules'}},
   ask:()=>{ui.sure=true},
   new:()=>{S.phase='setup';S.rounds=[{}];ui=null;undo=[];scrollTo(0,0)},
-  again:()=>{mark();S.players.push(S.players.shift());S.rounds=[{}];ui=null},
+  again:()=>{mark();S.players.push(S.players.shift());S.rounds=[{}];S.gid=gid();ui=null},
   undo:()=>{const u=undo.pop();if(u)S=JSON.parse(u);ui=null},
   next:()=>{const l=left(),w=winner();if(l.length)open(l[0].id);else if(w&&w!=='tie')ui={k:'win'};else{mark();S.rounds.push({});scrollTo(0,0)}}
 };
-const done=()=>{save();draw();try{window.claude?.hot?.snapshot(()=>({S,ui,undo}))}catch(e){}};
+const done=()=>{sync();save();draw();try{window.claude?.hot?.snapshot(()=>({S,ui,undo}))}catch(e){}};
 document.addEventListener('click',e=>{
   if(e.target===$('veil')){act.close();return done()}
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
@@ -261,7 +286,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{e.preventDefault();const two=e.target.id==='addform2';add(two?$('newname2'):$('newname'));done();$(two?'newname2':'newname').focus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui){act.close();done()}});
 $('fan').innerHTML=fan();
-const boot=d=>{load();if(d&&d.S){const old=d.S.v!==2;S=up2(d.S);ui=old?null:d.ui||null;undo=old?[]:d.undo||[]}loadKnown();draw()};
+const boot=d=>{load();if(d&&d.S){const old=d.S.v!==2;S=up2(d.S);ui=old?null:d.ui||null;undo=old?[]:d.undo||[]}loadKnown();loadGames();sync();save();draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 }
 </script>
